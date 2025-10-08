@@ -11,12 +11,12 @@ Student::Student() : branch(CSE), level(BTECH) {
 Student::Student(const MyString& roll, const MyString& fName, const MyString& lName,
                 Branch br, StudentLevel lvl) 
     : rollNumber(roll), firstName(fName), lastName(lName), branch(br), level(lvl) {
-    
+
     // Validate inputs - will throw exceptions if invalid
     validateRollNumber(roll);
-    validateName(fName, true);  // First name
+    validateName(fName, true); // First name
     validateName(lName, false); // Last name (second name)
-    
+
     for (int i = 0; i < 5; i++) {
         marks[i] = 0;
         grades[i] = 'F';
@@ -29,11 +29,11 @@ void Student::validateRollNumber(const MyString& roll) const {
     if (roll.size() == 0) {
         throw InvalidRollNumberException("Roll number cannot be empty");
     }
-    
+
     if (roll.size() > 20) {
         throw BufferOverflowException("Roll number too long (max 20 characters)");
     }
-    
+
     const char* rollStr = roll.c_str();
     for (size_t i = 0; i < roll.size(); i++) {
         char c = rollStr[i];
@@ -51,11 +51,11 @@ void Student::validateName(const MyString& name, bool isFirstName) const {
             throw NoSecondNameException("Second name (last name) must be provided");
         }
     }
-    
+
     if (name.size() > 50) {
         throw BufferOverflowException("Name too long (max 50 characters)");
     }
-    
+
     const char* nameStr = name.c_str();
     for (size_t i = 0; i < name.size(); i++) {
         char c = nameStr[i];
@@ -73,7 +73,7 @@ void Student::validateMarks(int mark) const {
 
 void Student::calculateGrade(int component) {
     if (component < 0 || component >= 5) return;
-    
+
     int mark = marks[component];
     if (mark >= 90) grades[component] = 'A';
     else if (mark >= 80) grades[component] = 'B';
@@ -82,7 +82,6 @@ void Student::calculateGrade(int component) {
     else if (mark >= 50) grades[component] = 'E';
     else grades[component] = 'F';
 }
-
 // Getters
 const MyString& Student::getRollNumber() const { return rollNumber; }
 const MyString& Student::getFirstName() const { return firstName; }
@@ -146,6 +145,90 @@ bool Student::operator==(const Student& other) const {
     return rollNumber == other.rollNumber;
 }
 
+// File I/O functions
+MyString Student::toCSV() const {
+    MyString result;
+    result += rollNumber;
+    result += ",";
+    result += firstName;
+    result += ",";
+    result += lastName;
+    result += ",";
+    result += branchToString(branch);
+    result += ",";
+    result += levelToString(level);
+
+    for (int i = 0; i < 5; i++) {
+        result += ",";
+        char markStr[12];
+        int temp = marks[i];
+        int pos = 0;
+        if (temp == 0) {
+            markStr[pos++] = '0';
+        } else {
+            while (temp > 0) {
+                markStr[pos++] = '0' + (temp % 10);
+                temp /= 10;
+            }
+            // Reverse
+            for (int j = 0; j < pos/2; j++) {
+                char swap = markStr[j];
+                markStr[j] = markStr[pos-1-j];
+                markStr[pos-1-j] = swap;
+            }
+        }
+        markStr[pos] = '\0';
+        result += markStr;
+    }
+
+    return result;
+}
+
+Student* Student::fromCSV(const MyString& csvLine) {
+    int partCount = 0;
+    MyString* parts = csvLine.split(',', partCount);
+
+    if (partCount < 10) { // roll, fname, lname, branch, level, 5 marks
+        delete[] parts;
+        return nullptr;
+    }
+
+    try {
+        MyString rollNum = parts[0].trim();
+        MyString fName = parts[1].trim();
+        MyString lName = parts[2].trim();
+        Branch br = stringToBranch(parts[3].trim());
+        StudentLevel lvl = stringToLevel(parts[4].trim());
+
+        Student* student = nullptr;
+
+        switch (lvl) {
+            case BTECH:
+                student = new BTechStudent(rollNum, fName, lName, br);
+                break;
+            case MTECH:
+                student = new MTechStudent(rollNum, fName, lName, br);
+                break;
+            case PHD:
+                student = new PhDStudent(rollNum, fName, lName, br);
+                break;
+        }
+
+        if (student) {
+            for (int i = 0; i < 5 && i + 5 < partCount; i++) {
+                int mark = my_atoi(parts[i + 5].trim().c_str());
+                student->setMarks(i, mark);
+            }
+        }
+
+        delete[] parts;
+        return student;
+
+    } catch (...) {
+        delete[] parts;
+        return nullptr;
+    }
+}
 // Static utility functions
 MyString Student::levelToString(StudentLevel level) {
     switch (level) {
@@ -164,6 +247,19 @@ MyString Student::branchToString(Branch branch) {
     }
 }
 
+StudentLevel Student::stringToLevel(const MyString& levelStr) {
+    if (levelStr == "BTech") return BTECH;
+    if (levelStr == "MTech") return MTECH;
+    if (levelStr == "PhD") return PHD;
+    return BTECH; // default
+}
+
+Branch Student::stringToBranch(const MyString& branchStr) {
+    if (branchStr == "CSE") return CSE;
+    if (branchStr == "ECE") return ECE;
+    return CSE; // default
+}
+
 // BTech Student implementation
 BTechStudent::BTechStudent() : Student() {
     level = BTECH;
@@ -180,7 +276,7 @@ MyString BTechStudent::getStudentType() const {
 double BTechStudent::calculateGPA() const {
     int total = getTotalMarks();
     double percentage = (double)total / 500.0 * 100.0;
-    
+
     // BTech GPA calculation (10-point scale)
     if (percentage >= 90) return 10.0;
     else if (percentage >= 80) return 9.0;
@@ -230,7 +326,7 @@ MyString MTechStudent::getStudentType() const {
 double MTechStudent::calculateGPA() const {
     int total = getTotalMarks();
     double percentage = (double)total / 500.0 * 100.0;
-    
+
     // MTech GPA calculation (slightly different scale)
     if (percentage >= 85) return 4.0;
     else if (percentage >= 75) return 3.5;
@@ -279,7 +375,7 @@ MyString PhDStudent::getStudentType() const {
 double PhDStudent::calculateGPA() const {
     int total = getTotalMarks();
     double percentage = (double)total / 500.0 * 100.0;
-    
+
     // PhD GPA calculation (Pass/Fail primarily, but with grades)
     if (percentage >= 80) return 4.0;
     else if (percentage >= 70) return 3.0;
@@ -309,7 +405,6 @@ Student* PhDStudent::clone() const {
     }
     return cloned;
 }
-
 // StudentDatabase implementation
 StudentDatabase::StudentDatabase() : students(nullptr), count(0), capacity(0) {
     capacity = 10;
@@ -332,14 +427,14 @@ void StudentDatabase::resize() {
     int newCapacity = capacity * 2;
     Student** newStudents = (Student**)malloc(newCapacity * sizeof(Student*));
     if (!newStudents) return;
-    
+
     for (int i = 0; i < capacity; i++) {
         newStudents[i] = students[i];
     }
     for (int i = capacity; i < newCapacity; i++) {
         newStudents[i] = nullptr;
     }
-    
+
     free(students);
     students = newStudents;
     capacity = newCapacity;
@@ -371,16 +466,16 @@ const Student* StudentDatabase::operator[](const MyString& rollNumber) const {
 
 void StudentDatabase::addStudent(Student* student) {
     if (!student) return;
-    
+
     // Check for duplicate
     if (findStudentIndex(student->getRollNumber()) >= 0) {
         throw DuplicateStudentException("Student with this roll number already exists");
     }
-    
+
     if (count >= capacity) {
         resize();
     }
-    
+
     students[count] = student;
     count++;
 }
@@ -390,14 +485,14 @@ bool StudentDatabase::removeStudent(const MyString& rollNumber) {
     if (index < 0) {
         return false;
     }
-    
+
     delete students[index];
-    
+
     // Shift remaining students
     for (int i = index; i < count - 1; i++) {
         students[i] = students[i + 1];
     }
-    
+
     count--;
     students[count] = nullptr;
     return true;
@@ -414,12 +509,12 @@ void StudentDatabase::modifyStudent(const MyString& rollNumber, const MyString& 
     if (!student) {
         throw StudentNotFoundException("Student not found");
     }
-    
+
     // Update name if provided
     if (!fName.empty() && !lName.empty()) {
         student->setName(fName, lName);
     }
-    
+
     // Update marks if provided
     if (newMarks) {
         for (int i = 0; i < 5; i++) {
@@ -435,7 +530,7 @@ void StudentDatabase::displayAllStudents() const {
         println("No students found in database.");
         return;
     }
-    
+
     println("All Students:");
     println("=============");
     for (int i = 0; i < count; i++) {
@@ -445,32 +540,115 @@ void StudentDatabase::displayAllStudents() const {
         }
     }
 }
+// File I/O operations
+bool StudentDatabase::loadFromCSV(const MyString& filename) {
+    if (!file_exists(filename.c_str())) {
+        return false;
+    }
 
+    MyString content = read_file_content(filename.c_str());
+    if (content.empty()) {
+        return false;
+    }
+
+    // Clear existing data
+    clear();
+
+    // Parse CSV content line by line
+    int lineCount = 0;
+    MyString* lines = content.split('\n', lineCount);
+
+    bool success = true;
+    int loadedCount = 0;
+
+    for (int i = 0; i < lineCount; i++) {
+        MyString line = lines[i].trim();
+        if (line.empty()) continue;
+
+        try {
+            Student* student = Student::fromCSV(line);
+            if (student) {
+                addStudent(student);
+                loadedCount++;
+            }
+        } catch (...) {
+            // Skip invalid lines
+            success = false;
+        }
+    }
+
+    delete[] lines;
+
+    print("Loaded ");
+    print_int(loadedCount);
+    print(" students from ");
+    filename.println();
+
+    return loadedCount > 0;
+}
+
+bool StudentDatabase::saveToCSV(const MyString& filename) const {
+    MyString content;
+
+    // Add header
+    content += "Roll Number,First Name,Last Name,Branch,Level,Component1,Component2,Component3,Component4,Component5\n";
+
+    // Add student data
+    for (int i = 0; i < count; i++) {
+        if (students[i]) {
+            content += students[i]->toCSV();
+            content += "\n";
+        }
+    }
+
+    bool result = write_file_content(filename.c_str(), content);
+
+    if (result) {
+        print("Saved ");
+        print_int(count);
+        print(" students to ");
+        filename.println();
+    }
+
+    return result;
+}
+
+bool StudentDatabase::loadFromFile(const MyString& filename) {
+    // For now, we'll treat this as CSV loading
+    return loadFromCSV(filename);
+}
+
+bool StudentDatabase::saveToFile(const MyString& filename) const {
+    // For now, we'll treat this as CSV saving
+    return saveToCSV(filename);
+}
+
+// Sorting operations
 void StudentDatabase::sortByName() {
     if (count <= 1) return;
-    
+
     Trie trie;
-    
+
     // Insert all names into trie
     for (int i = 0; i < count; i++) {
         if (students[i]) {
             trie.insert(students[i]->getFullName());
         }
     }
-    
+
     // Get sorted names
     int nameCount = 0;
     MyString* sortedNames = trie.getAllNamesSorted(nameCount);
-    
+
     if (!sortedNames) return;
-    
+
     // Create new sorted array
     Student** sortedStudents = (Student**)malloc(count * sizeof(Student*));
     if (!sortedStudents) {
         delete[] sortedNames;
         return;
     }
-    
+
     int sortedIndex = 0;
     for (int i = 0; i < nameCount && sortedIndex < count; i++) {
         // Find student with this name
@@ -483,12 +661,12 @@ void StudentDatabase::sortByName() {
             }
         }
     }
-    
+
     // Copy back to original array
     for (int i = 0; i < count; i++) {
         students[i] = sortedStudents[i];
     }
-    
+
     free(sortedStudents);
     delete[] sortedNames;
 }
@@ -504,7 +682,7 @@ void StudentDatabase::quickSortByRollNumber(int low, int high) {
 int StudentDatabase::partitionByRollNumber(int low, int high) {
     MyString pivot = students[high]->getRollNumber();
     int i = low - 1;
-    
+
     for (int j = low; j < high; j++) {
         if (students[j]->getRollNumber() < pivot) {
             i++;
@@ -513,7 +691,7 @@ int StudentDatabase::partitionByRollNumber(int low, int high) {
             students[j] = temp;
         }
     }
-    
+
     Student* temp = students[i + 1];
     students[i + 1] = students[high];
     students[high] = temp;
@@ -537,7 +715,7 @@ void StudentDatabase::quickSortByTotalMarks(int low, int high) {
 int StudentDatabase::partitionByTotalMarks(int low, int high) {
     int pivot = students[high]->getTotalMarks();
     int i = low - 1;
-    
+
     for (int j = low; j < high; j++) {
         if (students[j]->getTotalMarks() > pivot) { // Descending order
             i++;
@@ -546,7 +724,7 @@ int StudentDatabase::partitionByTotalMarks(int low, int high) {
             students[j] = temp;
         }
     }
-    
+
     Student* temp = students[i + 1];
     students[i + 1] = students[high];
     students[high] = temp;

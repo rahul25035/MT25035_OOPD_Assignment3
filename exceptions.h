@@ -7,7 +7,7 @@
 class BaseException {
 protected:
     MyString message;
-    
+
 public:
     BaseException(const MyString& msg);
     virtual ~BaseException();
