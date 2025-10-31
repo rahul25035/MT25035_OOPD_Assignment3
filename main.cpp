@@ -95,11 +95,11 @@ int main() {
                     }
                     break;
 
-                case 10:
-                    displayStatistics();
-                    break;
+                // case 10:
+                //     displayStatistics();
+                //     break;
 
-                case 11:
+                case 10:
                     println("Thank you for using OOPD Student Management System!");
                     running = false;
                     break;
@@ -136,8 +136,8 @@ void displayMenu() {
     println("7.  Remove Student");
     println("8.  Load Students from File/CSV");
     println("9.  Save Students to File/CSV");
-    println("10. Display Statistics");
-    println("11. Exit");
+    // println("10. Display Statistics");
+    println("10. Exit");
     println("=========================================");
 }
 
